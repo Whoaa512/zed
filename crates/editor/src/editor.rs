@@ -16501,6 +16501,84 @@ impl Editor {
         }
     }
 
+    pub fn select_inside_brackets(
+        &mut self,
+        _: &SelectInsideBrackets,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.select_inside_delimiters(window, cx, |ch| {
+            matches!(ch, '(' | '[' | '{')
+        });
+    }
+
+    pub fn select_inside_quotes(
+        &mut self,
+        _: &SelectInsideQuotes,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.select_inside_delimiters(window, cx, |ch| {
+            matches!(ch, '"' | '\'' | '`')
+        });
+    }
+
+    fn select_inside_delimiters(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        delimiter_filter: impl Fn(char) -> bool,
+    ) {
+        self.hide_mouse_cursor(HideMouseCursorOrigin::MovementAction, cx);
+
+        let buffer = self.buffer.read(cx).snapshot(cx);
+        let old_selections = self
+            .selections
+            .all::<MultiBufferOffset>(&self.display_snapshot(cx))
+            .into_boxed_slice();
+
+        let range_filter = |buffer_snapshot: &BufferSnapshot,
+                            open: Range<BufferOffset>,
+                            _close: Range<BufferOffset>|
+         -> bool {
+            buffer_snapshot
+                .chars_at(open.start.0)
+                .next()
+                .is_some_and(|ch| delimiter_filter(ch))
+        };
+
+        let mut changed = false;
+        let new_selections: Vec<_> = old_selections
+            .iter()
+            .map(|selection| {
+                let range = selection.start..selection.end;
+                if let Some((open, close)) =
+                    buffer.innermost_enclosing_bracket_ranges(range, Some(&range_filter))
+                {
+                    let start = open.end;
+                    let end = close.start;
+                    if start != selection.start || end != selection.end {
+                        changed = true;
+                        return Selection {
+                            id: selection.id,
+                            start,
+                            end,
+                            goal: SelectionGoal::None,
+                            reversed: selection.reversed,
+                        };
+                    }
+                }
+                selection.clone()
+            })
+            .collect();
+
+        if changed {
+            self.change_selections(Default::default(), window, cx, |s| {
+                s.select(new_selections);
+            });
+        }
+    }
+
     pub fn select_larger_syntax_node(
         &mut self,
         _: &SelectLargerSyntaxNode,

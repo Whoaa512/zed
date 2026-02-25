@@ -733,6 +733,10 @@ actions!(
         SelectDown,
         /// Selects the enclosing symbol.
         SelectEnclosingSymbol,
+        /// Selects text inside the nearest enclosing bracket pair: `()`, `[]`, `{}`.
+        SelectInsideBrackets,
+        /// Selects text inside the nearest enclosing quote pair: `"`, `'`, `` ` ``.
+        SelectInsideQuotes,
         /// Selects to the start of the next larger syntax node.
         SelectToStartOfLargerSyntaxNode,
         /// Selects to the end of the next larger syntax node.
