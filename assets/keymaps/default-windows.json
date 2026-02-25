@@ -146,7 +146,7 @@
       "ctrl-shift-.": "agent::AddSelectionToThread",
       "ctrl-shift-,": "assistant::InsertIntoEditor",
       "shift-alt-e": "editor::SelectEnclosingSymbol",
-      "shift-alt-[": "editor::SelectInsideBrackets",
+      "ctrl-shift-m": "editor::SelectInsideBrackets",
       "shift-alt-'": "editor::SelectInsideQuotes",
       "ctrl-shift-backspace": "editor::GoToPreviousChange",
       "ctrl-shift-alt-backspace": "editor::GoToNextChange",

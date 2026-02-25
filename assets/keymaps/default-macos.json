@@ -176,7 +176,7 @@
       "cmd->": "agent::AddSelectionToThread",
       "cmd-<": "assistant::InsertIntoEditor",
       "cmd-alt-e": "editor::SelectEnclosingSymbol",
-      "cmd-alt-[": "editor::SelectInsideBrackets",
+      "cmd-shift-m": "editor::SelectInsideBrackets",
       "cmd-alt-'": "editor::SelectInsideQuotes",
       "alt-enter": "editor::OpenSelectionsInMultibuffer",
     },
