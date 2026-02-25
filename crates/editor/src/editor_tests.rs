@@ -10403,6 +10403,242 @@ async fn test_select_larger_smaller_syntax_node_for_string(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+async fn test_select_inside_brackets(cx: &mut TestAppContext) {
+    init_test(cx, |_| {});
+
+    let language = Arc::new(
+        Language::new(
+            LanguageConfig {
+                brackets: BracketPairConfig {
+                    pairs: vec![
+                        BracketPair {
+                            start: "(".to_string(),
+                            end: ")".to_string(),
+                            close: true,
+                            surround: true,
+                            newline: false,
+                        },
+                        BracketPair {
+                            start: "[".to_string(),
+                            end: "]".to_string(),
+                            close: true,
+                            surround: true,
+                            newline: false,
+                        },
+                        BracketPair {
+                            start: "{".to_string(),
+                            end: "}".to_string(),
+                            close: true,
+                            surround: true,
+                            newline: true,
+                        },
+                        BracketPair {
+                            start: "\"".to_string(),
+                            end: "\"".to_string(),
+                            close: true,
+                            surround: true,
+                            newline: false,
+                        },
+                    ],
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            Some(tree_sitter_rust::LANGUAGE.into()),
+        )
+        .with_brackets_query(indoc! {r#"
+            ("{" @open "}" @close)
+            ("(" @open ")" @close)
+            ("[" @open "]" @close)
+            ("\"" @open "\"" @close)
+        "#})
+        .unwrap(),
+    );
+
+    let text = r#"
+        fn test(param1: bool, param2: &str) {
+            let var1 = vec![1, 2, 3];
+            let var2 = (10, 20);
+        }
+    "#
+    .unindent();
+
+    let buffer = cx.new(|cx| Buffer::local(text, cx).with_language(language, cx));
+    let buffer = cx.new(|cx| MultiBuffer::singleton(buffer, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| build_editor(buffer, window, cx));
+
+    editor
+        .condition::<crate::EditorEvent>(cx, |editor, cx| !editor.buffer.read(cx).is_parsing(cx))
+        .await;
+
+    // Cursor inside parentheses
+    editor.update_in(cx, |editor, window, cx| {
+        editor.change_selections(SelectionEffects::no_scroll(), window, cx, |s| {
+            s.select_display_ranges([
+                DisplayPoint::new(DisplayRow(0), 15)..DisplayPoint::new(DisplayRow(0), 15),
+            ]);
+        });
+        editor.select_inside_brackets(&SelectInsideBrackets, window, cx);
+        assert_text_with_selections(
+            editor,
+            indoc! {r#"
+                fn test(«param1: bool, param2: &strˇ») {
+                    let var1 = vec![1, 2, 3];
+                    let var2 = (10, 20);
+                }
+            "#},
+            cx,
+        );
+    });
+
+    // Cursor inside square brackets
+    editor.update_in(cx, |editor, window, cx| {
+        editor.change_selections(SelectionEffects::no_scroll(), window, cx, |s| {
+            s.select_display_ranges([
+                DisplayPoint::new(DisplayRow(1), 21)..DisplayPoint::new(DisplayRow(1), 21),
+            ]);
+        });
+        editor.select_inside_brackets(&SelectInsideBrackets, window, cx);
+        assert_text_with_selections(
+            editor,
+            indoc! {r#"
+                fn test(param1: bool, param2: &str) {
+                    let var1 = vec![«1, 2, 3ˇ»];
+                    let var2 = (10, 20);
+                }
+            "#},
+            cx,
+        );
+    });
+
+    // Cursor inside curly braces
+    editor.update_in(cx, |editor, window, cx| {
+        editor.change_selections(SelectionEffects::no_scroll(), window, cx, |s| {
+            s.select_display_ranges([
+                DisplayPoint::new(DisplayRow(2), 20)..DisplayPoint::new(DisplayRow(2), 20),
+            ]);
+        });
+        editor.select_inside_brackets(&SelectInsideBrackets, window, cx);
+        assert_text_with_selections(
+            editor,
+            indoc! {r#"
+                fn test(param1: bool, param2: &str) {
+                    let var1 = vec![1, 2, 3];
+                    let var2 = («10, 20ˇ»);
+                }
+            "#},
+            cx,
+        );
+    });
+
+    // Already selected inside brackets - no change
+    editor.update_in(cx, |editor, window, cx| {
+        editor.select_inside_brackets(&SelectInsideBrackets, window, cx);
+        assert_text_with_selections(
+            editor,
+            indoc! {r#"
+                fn test(param1: bool, param2: &str) {
+                    let var1 = vec![1, 2, 3];
+                    let var2 = («10, 20ˇ»);
+                }
+            "#},
+            cx,
+        );
+    });
+}
+
+#[gpui::test]
+async fn test_select_inside_quotes(cx: &mut TestAppContext) {
+    init_test(cx, |_| {});
+
+    let language = Arc::new(
+        Language::new(
+            LanguageConfig {
+                brackets: BracketPairConfig {
+                    pairs: vec![
+                        BracketPair {
+                            start: "(".to_string(),
+                            end: ")".to_string(),
+                            close: true,
+                            surround: true,
+                            newline: false,
+                        },
+                        BracketPair {
+                            start: "\"".to_string(),
+                            end: "\"".to_string(),
+                            close: true,
+                            surround: true,
+                            newline: false,
+                        },
+                    ],
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            Some(tree_sitter_rust::LANGUAGE.into()),
+        )
+        .with_brackets_query(indoc! {r#"
+            ("(" @open ")" @close)
+            ("\"" @open "\"" @close)
+        "#})
+        .unwrap(),
+    );
+
+    let text = r#"
+        fn test() {
+            let var1 = "hello world";
+        }
+    "#
+    .unindent();
+
+    let buffer = cx.new(|cx| Buffer::local(text, cx).with_language(language, cx));
+    let buffer = cx.new(|cx| MultiBuffer::singleton(buffer, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| build_editor(buffer, window, cx));
+
+    editor
+        .condition::<crate::EditorEvent>(cx, |editor, cx| !editor.buffer.read(cx).is_parsing(cx))
+        .await;
+
+    // Cursor inside double quotes
+    editor.update_in(cx, |editor, window, cx| {
+        editor.change_selections(SelectionEffects::no_scroll(), window, cx, |s| {
+            s.select_display_ranges([
+                DisplayPoint::new(DisplayRow(1), 18)..DisplayPoint::new(DisplayRow(1), 18),
+            ]);
+        });
+        editor.select_inside_quotes(&SelectInsideQuotes, window, cx);
+        assert_text_with_selections(
+            editor,
+            indoc! {r#"
+                fn test() {
+                    let var1 = "«hello worldˇ»";
+                }
+            "#},
+            cx,
+        );
+    });
+
+    // Quotes should not select inside brackets
+    editor.update_in(cx, |editor, window, cx| {
+        editor.change_selections(SelectionEffects::no_scroll(), window, cx, |s| {
+            s.select_display_ranges([
+                DisplayPoint::new(DisplayRow(0), 5)..DisplayPoint::new(DisplayRow(0), 5),
+            ]);
+        });
+        editor.select_inside_quotes(&SelectInsideQuotes, window, cx);
+        assert_text_with_selections(
+            editor,
+            indoc! {r#"
+                fn teˇst() {
+                    let var1 = "hello world";
+                }
+            "#},
+            cx,
+        );
+    });
+}
+
+#[gpui::test]
 async fn test_unwrap_syntax_nodes(cx: &mut gpui::TestAppContext) {
     init_test(cx, |_| {});
 
